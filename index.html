@@ -178,6 +178,9 @@
 
   /* sign-in overlay + sync pill */
   #sync-pill{font-size:12px;letter-spacing:1px;margin-top:6px;color:var(--muted);}
+  #stale-note{margin-top:8px;padding:8px 12px;border:1px solid #c0392b;border-radius:8px;background:rgba(192,57,43,.12);color:#ff8a7a;font-size:13px;max-width:560px;}
+  #stale-note[hidden]{display:none;}
+  .stale-cal{text-align:left;color:#ff8a7a;}
   #login-ov{position:fixed;inset:0;background:#05080e;
     display:none;align-items:center;justify-content:center;z-index:50;}
   .login-box{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
@@ -203,6 +206,7 @@
       <div class="greet-note" id="greet-note"></div>
       <div class="sub" id="today-line">Saturday, July 25, 2026</div>
       <div id="sync-pill">&#9679; Connecting&hellip;</div>
+      <div id="stale-note" hidden></div>
       <div class="nav"><a href="tasks.html">Task Hub</a><a href="orders.html">Orders</a><a href="calendar.html">Calendar</a><a href="roadmap.html">Roadmap</a><a href="kb.html">Knowledge</a></div>
     </div>
     <div class="clock">
@@ -932,11 +936,21 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
     if (!b) { try { b = JSON.parse(localStorage.getItem(CST_BRIEF)); } catch(e){ b = null; } }
     if (!b) return;
     localStorage.setItem(CST_BRIEF, JSON.stringify(b));
+    // A brief from an earlier day must never pass as today's: flag it and hide its calendar.
+    const stale = !b.date || b.date !== TODAY;
+    const staleDay = b.date ? new Date(b.date + "T12:00:00").toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric"}) : "an unknown day";
+    const note = document.getElementById("stale-note");
+    if (note) {
+      note.hidden = !stale;
+      note.textContent = stale ? "Today's morning brief hasn't arrived. Weather and inbox below are from " + staleDay + ", so check your calendar directly." : "";
+    }
     const wx = b.weather || [];
     if (wx[0]) paintWx(document.getElementById("wx0"), wx[0]);
     startWxCycle(wx.slice(1));
     const cal = document.getElementById("cal-body");
-    if (cal) {
+    if (cal && stale) {
+      cal.innerHTML = '<div class="cal-empty stale-cal"><div>Today’s calendar hasn’t arrived yet. The last brief was from ' + escapeHtml(staleDay) + '.</div><div style="margin-top:8px"><a class="wx-link" href="calendar.html">Open Calendar &rarr;</a></div></div>';
+    } else if (cal) {
       cal.innerHTML = (b.calendar && b.calendar.length)
         ? b.calendar.map(ev => '<div class="evt"><div class="t">' + escapeHtml(ev.t || "") + '</div><div class="n">' + escapeHtml(ev.n || "") +
             (ev.c ? '<span class="evt-cal">' + escapeHtml(ev.c) + '</span>' : '') + '</div></div>').join("")
@@ -948,7 +962,7 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
         ? b.inbox.map(m => '<div class="mail"><span class="tag ' + escapeHtml(m.tag || "lead") + '">' + escapeHtml(m.tag || "lead") + '</span><div><div class="who">' + escapeHtml(m.who || "") + '</div><div class="subj">' + escapeHtml(m.subj || "") + '</div></div></div>').join("")
         : '<div class="inbox-clear"><div class="big">Inbox is clear</div><div>No customer leads, payments, or account alerts in the last 2 days.</div></div>';
       if (b.filtered) h += '<div class="filtered">' + escapeHtml(b.filtered) + '</div>';
-      if (b.date && b.date !== TODAY) h += '<div class="filtered">Showing data from ' + escapeHtml(b.date) + ' &mdash; refreshes after the next morning run.</div>';
+      if (stale) h +='<div class="filtered">Showing data from ' + escapeHtml(b.date) + ' &mdash; refreshes after the next morning run.</div>';
       ib.innerHTML = h;
     }
     renderGig(b.next || null);
