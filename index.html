@@ -886,7 +886,8 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
   // town still gets a working link instead of a dead one.
   const WX_COORDS = {
     "clarksville":      [42.7802, -92.6681],
-    "prairie du chien": [43.0517, -91.1412]
+    "prairie du chien": [43.0517, -91.1412],
+    "duluth":           [46.7867, -92.1005]
   };
   function wxForecastUrl(town, state){
     const c = WX_COORDS[String(town || "").trim().toLowerCase()];
@@ -942,7 +943,9 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
     const note = document.getElementById("stale-note");
     if (note) {
       note.hidden = !stale;
-      note.textContent = stale ? "Today's morning brief hasn't arrived. Weather and inbox below are from " + staleDay + ", so check your calendar directly." : "";
+      // Weather is refreshed from NWS through the day on its own, so it can be current even when the brief is not.
+      const wxToday = b.wxAt && new Date(b.wxAt).toLocaleDateString("en-CA", {timeZone:"America/Chicago"}) === TODAY;
+      note.textContent = stale ? "Today's morning brief hasn't arrived. " + (wxToday ? "Weather is current, but the inbox below is from " : "Weather and inbox below are from ") + staleDay + ", so check your calendar directly." : "";
     }
     const wx = b.weather || [];
     if (wx[0]) paintWx(document.getElementById("wx0"), wx[0]);
