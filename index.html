@@ -742,15 +742,21 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
 
   // ---- gear checklist (own Firebase path /gear) ----
   const GKEY = "cst_gear_v1";
-  const DEFAULT_GEAR = ["Mixer","Mains + stands","Monitors","AKG mics","Shure wireless + antennas",
+  // The list starts empty. Early builds seeded 12 placeholder items with ids g0..g11;
+  // strip exactly those (same id AND same text) so anything James added himself stays.
+  const OLD_PLACEHOLDERS = ["Mixer","Mains + stands","Monitors","AKG mics","Shure wireless + antennas",
     "Mic stands","XLR + power cables","Recorder + SD cards","USB flash drives","Laptop + interface",
     "Gaff tape + spares","Extension cords"];
+  function stripPlaceholders(g){
+    if (g && Array.isArray(g.items))
+      g.items = g.items.filter(x => !(x && OLD_PLACEHOLDERS[parseInt(String(x.id).slice(1),10)] === x.text && /^g\d{1,2}$/.test(x.id)));
+    return g;
+  }
   let gear = loadGear();
   function loadGear(){
     let g; try { g = JSON.parse(localStorage.getItem(GKEY)); } catch(e){ g = null; }
-    if (!g || !Array.isArray(g.items) || !g.items.length)
-      g = { items: DEFAULT_GEAR.map((t,i) => ({id:"g"+i, text:t, done:false})), updatedAt: "" };
-    return g;
+    if (!g || !Array.isArray(g.items)) g = { items: [], updatedAt: "" };
+    return stripPlaceholders(g);
   }
   function saveGear(){
     gear.updatedAt = new Date().toISOString();
@@ -768,7 +774,7 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
   }
   function mergeGear(cloud){
     if (cloud && Array.isArray(cloud.items) && (cloud.updatedAt || "") > (gear.updatedAt || "")) {
-      gear = cloud; localStorage.setItem(GKEY, JSON.stringify(gear));
+      gear = stripPlaceholders(cloud); localStorage.setItem(GKEY, JSON.stringify(gear));
     }
   }
   function renderGear(){
@@ -794,9 +800,11 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
     }
     const start = new Date(GIG.when);
     const sun = sunTimes(start, 42.7802, -92.6681);
-    const travel = (GIG.travelMin != null ? GIG.travelMin : (parseInt(localStorage.getItem("cst_travel"),10) || 45));
-    const setup = (GIG.setupMin != null ? GIG.setupMin : (parseInt(localStorage.getItem("cst_setup"),10) || 90));
-    const leave = new Date(start.getTime() - (travel + setup) * 60000);
+    // Event start is the "be there" time, so Leave by = start minus the drive only.
+    // Drive: event field, else "NN min drive" in the event notes, else 30 min.
+    const dm = String(GIG.desc || GIG.notes || "").match(/(\d{1,3})\s*min(?:ute)?s?\s+drive/i);
+    const travel = (GIG.travelMin != null ? GIG.travelMin : (dm ? parseInt(dm[1],10) : (parseInt(localStorage.getItem("cst_travel"),10) || 30)));
+    const leave = new Date(start.getTime() - travel * 60000);
     if (note) note.textContent = GIG.c || "";
     body.innerHTML =
       '<div class="gig-top"><div>' +
