@@ -1,7 +1,7 @@
 // Cache the app shell so the pages open instantly and survive a dead connection.
 // Data is never cached here, it always comes from Firebase (or localStorage).
-const SHELL = "taskhub-shell-v12";
-const FILES = ["./", "./index.html", "./tasks.html", "./orders.html",
+const SHELL = "taskhub-shell-v13";
+const FILES = ["./", "./index.html", "./tasks.html", "./jobs.html", "./orders.html",
                "./calendar.html", "./roadmap.html", "./kb.html",
                "./manifest.json", "./icon-192.png", "./icon-512.png",
                "./favicon.svg", "./favicon.ico",

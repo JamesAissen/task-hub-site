@@ -5,4 +5,5 @@ private Firebase database behind sign-in. Installable as a phone app (PWA).
 
 - `index.html` — Daily Brief (weather, calendars, inbox, next event + gear, money, priority to-dos)
 - `tasks.html` — full Task Hub
+- `jobs.html`: job board and shipping station
 - `orders.html` — disc/media order pipeline
