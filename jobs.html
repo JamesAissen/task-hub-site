@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://james-task-hub-default-rtdb.firebaseio.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://james-task-hub-default-rtdb.firebaseio.com; base-uri 'none'; form-action 'none'">
 <title>Jobs</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2A">
@@ -94,10 +94,16 @@ footer{margin-top:28px;color:var(--muted);font-size:14px}
  html,body{background:#fff!important} body>*:not(#paper){display:none!important}
  #paper{display:block;color:#000;font:10pt/1.35 Arial,Helvetica,sans-serif}
  .sheet{position:relative;width:8.5in;height:11in;overflow:hidden;break-after:page} .sheet:last-child{break-after:auto}
+ .lbl{position:absolute;top:0;left:0;width:8.5in;height:5.5in}
  .cut{position:absolute;top:5.5in;left:.25in;right:.25in;border-top:1px dashed #777}
- .slip{position:absolute;top:5.5in;left:0;right:0;height:5.5in;padding:.35in .75in}
- .slip h4{margin:0;font-size:14pt;float:right} .slip table{width:100%;border-collapse:collapse;margin-top:12pt} .slip td,.slip th{border-bottom:1px solid #000;text-align:left;padding:4pt} 
- .slip .foot{position:absolute;bottom:.35in;left:.75in;right:.75in;border-top:1px solid #000;padding-top:4pt;font-size:8.5pt;display:flex;justify-content:space-between}
+ .slip{position:absolute;top:5.5in;left:0;right:0;height:5.5in;padding:.36in .75in 0}
+ .slip .top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:6pt;font-weight:bold;font-size:8.5pt;line-height:1.25}
+ .slip .top div{display:flex;gap:8pt;align-items:center} .slip .top img{height:28pt} .slip .top b{font-size:14pt}
+ .slip .who{display:grid;grid-template-columns:1fr 1fr;gap:0 20pt;margin:10pt 0} .slip h5{margin:0 0 2pt;font-size:8pt} .slip .who b{font-size:11.5pt}
+ .slip table{width:100%;border-collapse:collapse} .slip th{font-size:8.5pt;text-align:left;border-bottom:1px solid #000;padding:2pt 6pt} .slip td{padding:4pt 6pt;font-size:11pt} .slip tr:last-child td{border-bottom:1px solid #000}
+ .slip td:first-child{font-weight:bold;width:40pt} .slip td:last-child,.slip th:last-child{width:50pt;text-align:center} .slip i{display:inline-block;width:10pt;height:10pt;border:1px solid #000}
+ .slip p{margin:8pt 0 0;font-size:9pt}
+ .slip .foot{position:absolute;bottom:.3in;left:.75in;right:.75in;border-top:1px solid #000;padding-top:4pt;font-size:8.5pt;display:flex;justify-content:space-between}
 }
 </style>
 </head>
@@ -242,7 +248,7 @@ function drawAll(js){
   }).join("") + "</div>";
 }
 const STEPS = ["pack","print","drop","scan"], STEPN = ["Pack","Label and slip","Drop off","USPS has it"];
-const trackOf = o => o.tracking || S(o.id).tracking || "";
+const trackOf = o => o.tracking || S(o.id).tracking || (labelOf(o) || {}).tracking || "";
 const items = o => (Array.isArray(o.items) ? o.items : Object.values(o.items || {})).map(x => [x[0] || 1, x[1]]);
 const addr = o => Array.isArray(o.addr) ? o.addr : Object.values(o.addr || {});
 function stepIx(o){ return Math.max(0, STEPS.indexOf(S(o.id).step || "pack")); }
@@ -254,7 +260,7 @@ function drawShip(){
     "</span><span>" + agePill(o.created) + " " + (S(o.id).hold ? '<span class="pill amber">On hold</span>' : '<span class="pill">' + ["To pack","To print","To drop off","Waiting on USPS"][stepIx(o)] + "</span>") + "</span></button>";
   const totals = {}; oo.forEach(o => items(o).forEach(x => { totals[x[1]] = (totals[x[1]] || 0) + (+x[0] || 1); }));
   const errs = D.feed.errors ? '<div class="note bad">Part of the Square sync failed, so this list may be out of date.</div>' : "";
-  return errs + '<div class="shipcols' + (shipOpen ? " isopen" : "") + '"><section class="panel sleft"><div class="two" style="margin-bottom:12px"><button class="btn" data-pull="0" aria-pressed="' + !pull + '">Orders ' + oo.length + '</button><button class="btn" data-pull="1" aria-pressed="' + pull + '">Pull list</button></div>' +
+  return errs + '<div class="shipcols' + (shipOpen ? " isopen" : "") + '"><section class="panel sleft"><div class="two" style="margin-bottom:12px"><button class="btn" data-pull="0" aria-pressed="' + !pull + '">Orders ' + oo.length + '</button><button class="btn" data-pull="1" aria-pressed="' + pull + '">Pull list</button></div>' + labelBar(oo) +
     (pull ? Object.entries(totals).sort((a,b) => b[1] - a[1]).map(([t,n]) => '<div class="pull"><b class="num">' + n + "</b><span>" + esc(t) + "</span></div>").join("") || none("No discs to pull.") : '<div class="list">' + (oo.map(card).join("") || none("Nothing left to ship.")) + "</div>") +
     (closing.length ? '<h3 style="margin:18px 0 8px">Closing in Square</h3><div class="list">' + closing.map(o => { const r = D.result[o.id]; return '<div class="card' + (r && !r.ok ? " late" : "") + '"><b>' + esc(o.name) + '</b><div class="muted small">' + (r && !r.ok ? "Square did not take it: " + esc(r.error || "unknown error") : "Goes through on the next Square sync.") + "</div></div>"; }).join("") + "</div>" : "") +
     '</section><section class="panel sright">' + (cur ? shipDetail(oo.find(o => o.id === cur)) : none("Nothing left to ship.")) + "</section></div>";
@@ -265,8 +271,7 @@ function shipDetail(o){
   const body = [
     () => items(o).map((x,i) => '<label class="check"><input type="checkbox" data-pack="' + i + '"' + (s.packed && s.packed[i] ? " checked" : "") + off + "><span>" + (x[0] > 1 ? x[0] + "x " : "") + esc(x[1]) + "</span></label>").join("") +
       '<button class="btn primary" data-step="print"' + (s.hold || !items(o).every((x,i) => s.packed && s.packed[i]) ? " disabled" : "") + ">Packed</button>",
-    () => '<p class="muted">You buy the postage. Pirate Ship normally sends the tracking number back to Square by itself.</p><div class="row"><a class="btn" href="https://ship.pirateship.com/" target="_blank" rel="noopener noreferrer">Open Pirate Ship</a><button class="btn" data-print' + off + ">Print packing slip</button></div>" +
-      '<p class="muted small">Print settings: Letter, single sided, black and white, 100% scale (not Fit), margins None, headers and footers off. The slip lands on the bottom half.</p>' +
+    () => '<p class="muted">You buy the postage, then add the label PDF.</p><div class="row" style="margin-bottom:8px"><a class="btn" href="https://ship.pirateship.com/" target="_blank" rel="noopener noreferrer">Open Pirate Ship</a></div>' + labelPart(o, off) +
       '<label class="f">Tracking number<input class="t num" id="trk" inputmode="numeric" value="' + esc(tr) + '"' + off + '></label><div class="acts"><button class="btn primary" data-step="drop"' + off + ">Label is on</button></div>",
     () => '<button class="btn primary" data-step="scan"' + off + ">Dropped off</button>",
     () => (/^\d{12,34}$/.test(tr.replace(/\s/g,"")) ? '<p><a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=' + tr.replace(/\s/g,"") + '" target="_blank" rel="noopener noreferrer">Check tracking at USPS</a></p>' : "<p>No tracking number saved.</p>") +
@@ -337,22 +342,82 @@ $("dlg").addEventListener("click", async e => {
 });
 
 // ---- shipping actions ----
-function printSlip(o){
-  $("paper").innerHTML = '<div class="sheet"><div class="cut"></div><div class="slip"><h4>PACKING SLIP</h4><b>COMPREHENSIVE<br>SOUND SERVICES</b><p><b>' + esc(o.name) + "</b><br>" + addr(o).map(esc).join("<br>") + "</p><div>Order " + esc(o.num) + ", " + esc(fmt(o.created)) + "</div><table><tr><th>Qty</th><th>Item</th></tr>" + items(o).map(x => "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td></tr>").join("") +
-    '</table><p><b>Thank you for your order.</b><br>If a disc arrives damaged or will not play, please let us know at the contact below.</p><div class="foot"><span>Comprehensive Sound Services, LLC<br>www.comprehensivesound.shop</span><span style="text-align:right">comprehensivesound@gmail.com<br>319-596-6788</span></div></div></div>';
+// Labels stay in this browser tab only: nothing from the PDF is uploaded or saved except the tracking number.
+let LABELS = [], pdfjs = null, labelNote = "";
+const flat = t => String(t || "").toUpperCase().normalize("NFD").replace(/[^A-Z0-9]+/g, " ").trim();
+const zipOf = o => ((addr(o).slice(-1)[0] || "").match(/(\d{5})(-\d{4})?\s*$/) || [])[1] || "";
+async function readLabels(file){
+  labelNote = "Reading the PDF"; draw();
+  try {
+    if (!pdfjs) { pdfjs = await import("./vendor/pdfjs/pdf.min.mjs"); pdfjs.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.mjs"; }
+    const doc = await pdfjs.getDocument({data: await file.arrayBuffer(), isEvalSupported: false}).promise;
+    const found = []; let odd = 0;
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pg = await doc.getPage(n), raw = (await pg.getTextContent()).items.map(i => i.str).join(" "), text = flat(raw);
+      if (!text.includes("POSTAGE") || text.includes("PACKING SLIP")) continue;
+      const v = pg.getViewport({scale: 1});
+      if (Math.abs(v.width - 612) > 2 || Math.abs(v.height - 792) > 2) { odd++; continue; }
+      const c = document.createElement("canvas"), k = 8; c.width = 612 * k; c.height = 396 * k;
+      await pg.render({canvasContext: c.getContext("2d"), viewport: pg.getViewport({scale: k}), intent: "print"}).promise;
+      const blob = await new Promise(r => c.toBlob(r, "image/png")); c.width = c.height = 0;
+      const digits = (raw.match(/\b9\d{3}(?:\s*\d{4}){4}\s*\d{2}\b/) || [""])[0].replace(/\s/g, "");
+      found.push({key: file.name + "#" + n, text, tracking: digits, url: URL.createObjectURL(blob), order: null});
+    }
+    await doc.loadingTask.destroy();
+    LABELS.forEach(l => URL.revokeObjectURL(l.url)); LABELS = found;
+    const oo = openOrders(), fits = (l, o) => zipOf(o) && (" " + l.text + " ").includes(" " + flat(o.name) + " ") && (" " + l.text + " ").includes(" " + zipOf(o) + " ");
+    // a match counts only when it is the single possibility in both directions
+    LABELS.forEach(l => { const m = oo.filter(o => fits(l, o)); if (m.length === 1 && LABELS.filter(x => fits(x, m[0])).length === 1) l.order = m[0].id; });
+    labelNote = odd ? "Those labels aren't letter size. In Pirate Ship, choose the 8.5 x 11 label format." : found.length ? "" : "No shipping labels in that PDF.";
+  } catch(e){ labelNote = "Couldn't read that PDF."; console.error(e); }
+  draw();
+}
+const labelOf = o => LABELS.find(l => l.order === o.id);
+const labelTo = l => (l.text.match(/\b(?:IA )?\d{5} \d{4} (.{3,60}?) \d{5}(?: \d{4})?\b/) || [0, "Label"])[1].slice(0, 60);
+function sheet(o, l){
+  const it = items(o), n = it.reduce((t,x) => t + (+x[0] || 1), 0);
+  return '<div class="sheet">' + (l ? '<img class="lbl" alt="" src="' + l.url + '">' : "") + '<div class="cut"></div><div class="slip"><div class="top"><div><img alt="" src="css-mark-black.png"><span>COMPREHENSIVE<br>SOUND SERVICES</span></div><b>PACKING SLIP</b></div>' +
+    '<div class="who"><div><h5>SHIP TO</h5><b>' + esc(o.name) + "</b><br>" + addr(o).map(esc).join("<br>") + "</div><div><h5>ORDER</h5>Order no. " + esc(o.num) + "<br>Ordered " + esc(fmt(o.created)) + "</div></div><table><tr><th>QTY</th><th>ITEM</th><th>PACKED</th></tr>" +
+    it.map(x => "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td><td><i></i></td></tr>").join("") + "</table><p><b>" + n + (n === 1 ? " item" : " items") + ' in this package</b></p><p><b>Thank you for your order.</b><br>If a disc arrives damaged or will not play, please let us know at the contact below.</p>' +
+    '<div class="foot"><span><b>Comprehensive Sound Services, LLC</b><br>www.comprehensivesound.shop</span><span style="text-align:right">comprehensivesound@gmail.com<br>319-596-6788</span></div></div></div>';
+}
+async function printSheets(list){
+  const big = list.find(o => items(o).length > 7); if (big) return toast(big.name + " has too many lines for a half sheet.");
+  $("paper").innerHTML = list.map(o => sheet(o, labelOf(o))).join("");
+  try { await Promise.all([...$("paper").querySelectorAll("img")].map(i => i.decode())); } catch(e){ return toast("The label didn't load. Nothing was printed."); }
   window.print();
 }
-$("main").addEventListener("change", e => { const i = e.target.dataset.pack; if (i === undefined) return; const s = Object.assign({step:"pack"}, S(cur)); s.packed = Object.assign({}, s.packed, {[i]: e.target.checked}); put("ship", cur, s); });
+const SETTINGS = '<p class="muted small">Print settings: RICOH MP C307, Letter, portrait, single sided, black and white, 100% scale (not Fit), margins None, headers and footers off. Plain paper.</p>';
+function labelBar(oo){
+  const ready = oo.filter(o => !S(o.id).hold && labelOf(o)), left = LABELS.filter(l => !l.order).length;
+  return '<div class="card" style="margin-bottom:12px"><label class="btn" style="display:inline-flex;align-items:center">Add label PDF<input type="file" id="pdf" accept="application/pdf,.pdf" style="position:absolute;opacity:0;width:1px;height:1px"></label>' +
+    (labelNote ? '<p class="small">' + esc(labelNote) + "</p>" : LABELS.length ? '<p class="small">' + LABELS.length + (LABELS.length === 1 ? " label" : " labels") + " read, " + (LABELS.length - left) + " matched to orders." + (left ? " Open an order to pick its label." : "") + "</p>" : "") +
+    (ready.length ? '<button class="btn primary" data-printall>Print ' + ready.length + (ready.length === 1 ? " sheet" : " sheets") + "</button>" + SETTINGS : "") + "</div>";
+}
+function labelPart(o, off){
+  const l = labelOf(o), free = LABELS.filter(x => !x.order);
+  if (l) return '<p><b>Label ready.</b> ' + (l.tracking ? '<span class="num">' + esc(l.tracking) + "</span>" : "No tracking number found on it.") + "</p>" +
+    (o.tracking && l.tracking && o.tracking !== l.tracking ? '<div class="note bad">Square has a different tracking number for this order: ' + esc(o.tracking) + ". Check this is the right label.</div>" : "") +
+    '<div class="row"><button class="btn primary" data-print' + off + '>Print label and slip</button><button class="btn" data-unlabel>Wrong label</button></div>' + SETTINGS;
+  return (free.length ? '<label class="f">Pick this order\'s label<select class="t" id="pick"><option value="">Choose</option>' + free.map(x => '<option value="' + esc(x.key) + '">' + esc(labelTo(x) + (x.tracking ? ", ends " + x.tracking.slice(-4) : "")) + "</option>").join("") + "</select></label>" : "") +
+    '<div class="row" style="margin-top:8px"><button class="btn" data-print' + off + ">Print slip only</button></div>" + SETTINGS;
+}
+$("main").addEventListener("change", e => {
+  if (e.target.id === "pdf") { const f = e.target.files[0]; if (f) readLabels(f); return; }
+  if (e.target.id === "pick") { const l = LABELS.find(x => x.key === e.target.value); if (l) { l.order = cur; draw(); } return; }
+  const i = e.target.dataset.pack; if (i === undefined) return; const s = Object.assign({step:"pack"}, S(cur)); s.packed = Object.assign({}, s.packed, {[i]: e.target.checked}); put("ship", cur, s); });
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-v],[data-job],[data-new],[data-ord],[data-pull],[data-back],[data-step],[data-close],[data-hold],[data-print]"); if (!b || b.closest("dialog")) return; const d = b.dataset;
+  const b = e.target.closest("[data-v],[data-job],[data-new],[data-ord],[data-pull],[data-back],[data-step],[data-close],[data-hold],[data-print],[data-printall],[data-unlabel]"); if (!b || b.closest("dialog")) return; const d = b.dataset;
   if (d.v) { view = d.v; shipOpen = false; history.replaceState(null, "", "#" + view); draw(); return scrollTo(0,0); }
   if (d.job) return openJob(d.job);
   if ("new" in d) return newJob();
   if (d.ord) { cur = d.ord; shipOpen = true; draw(); return scrollTo(0,0); }
   if (d.pull) { pull = d.pull === "1"; return draw(); }
   if ("back" in d) { shipOpen = false; return draw(); }
+  if ("printall" in d) return printSheets(openOrders().filter(o => !S(o.id).hold && labelOf(o)));
   const o = orders().find(x => x.id === cur); if (!o) return; const s = Object.assign({step:"pack"}, S(cur));
-  if ("print" in d) return printSlip(o);
+  if ("print" in d) return printSheets([o]);
+  if ("unlabel" in d) { labelOf(o).order = null; return draw(); }
   if (d.hold) { s.hold = d.hold === "1" || undefined; return put("ship", cur, s, s.hold ? "On hold" : "Off hold"); }
   if (d.step) { if (d.step === "drop" && $("trk")) s.tracking = $("trk").value.replace(/[^\dA-Za-z]/g,"").slice(0,40); s.step = d.step; return put("ship", cur, s, o.name + ": " + ["to pack","packed","label is on","dropped off"][STEPS.indexOf(d.step)]); }
   if (d.close) {

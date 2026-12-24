@@ -7,3 +7,4 @@ private Firebase database behind sign-in. Installable as a phone app (PWA).
 - `tasks.html` — full Task Hub
 - `jobs.html`: job board and shipping station
 - `orders.html` — disc/media order pipeline
+- `vendor/pdfjs/`: Mozilla pdf.js 6.5.438 legacy build (Apache-2.0), reads label PDFs in the browser
