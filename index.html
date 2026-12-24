@@ -922,21 +922,26 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
       el.style.opacity = "1";
     }, 170);
   }
-  // One button per town. Picking a town (or tapping the card) stops the 15s
-  // cycling and keeps that town up, including when the brief refreshes.
-  let wxPicked = null;
+  // One button per town. Picking a town (or tapping the card) jumps to it and
+  // restarts the 15s cycling from there. A brief refresh keeps the town on screen.
+  let wxShown = null;
   function startWxCycle(list){
     clearInterval(wxTimer);
     const card = document.getElementById("wx1"), row = document.getElementById("wx-dots");
     if (!card || !row || !list || !list.length) return;
-    let i = Math.max(0, list.findIndex(w => w.town === wxPicked));
+    let i = Math.max(0, list.findIndex(w => w.town === wxShown));
     row.innerHTML = "";
     const show = n => {
       i = n;
+      wxShown = list[i].town;
       paintWx(card, list[i]);
       [...row.children].forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
     };
-    const pick = n => { clearInterval(wxTimer); wxPicked = list[n].town; show(n); };
+    const cycle = () => {
+      clearInterval(wxTimer);
+      if (list.length > 1) wxTimer = setInterval(() => show((i + 1) % list.length), 15000);
+    };
+    const pick = n => { show(n); cycle(); };
     if (list.length > 1) list.forEach((w, k) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = w.town || "Town " + (k + 1);
@@ -946,7 +951,7 @@ function cstNewId(){ return "u" + Math.random().toString(36).slice(2,9); }
     card.classList.toggle("can-tap", list.length > 1);
     card.onclick = e => { if (list.length > 1 && !e.target.closest("a,button")) pick((i + 1) % list.length); };
     show(i);
-    if (list.length > 1 && !wxPicked) wxTimer = setInterval(() => show((i + 1) % list.length), 15000);
+    cycle();
   }
 
   // ---- render daily brief data (weather/calendar/inbox) delivered via Firebase ----
