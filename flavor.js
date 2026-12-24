@@ -269,7 +269,8 @@
 
   var COORDS = {
     "Clarksville": [42.7802, -92.6681],
-    "Prairie du Chien": [43.0517, -91.1412]
+    "Prairie du Chien": [43.0517, -91.1412],
+    "Duluth": [46.7867, -92.1005]
   };
   var LIVE = {};   // town -> current temp °F
 
