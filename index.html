@@ -141,7 +141,7 @@
   .task input:checked{background:var(--cyan);border-color:var(--cyan);box-shadow:var(--glow);}
   .task input:checked::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;
     border:solid #061019;border-width:0 2px 2px 0;transform:rotate(45deg);}
-  .task label{cursor:pointer;font-size:15px;line-height:1.35;}
+  .task label{cursor:pointer;font-size:15px;line-height:1.35;min-width:0;overflow-wrap:anywhere;}
   .task input:checked + label{color:var(--muted);text-decoration:line-through;}
   .task .pri{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--amber);
     border:1px solid var(--amber);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:middle;}
